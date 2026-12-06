@@ -1,0 +1,19 @@
+{
+  "service": "corpus",
+  "include": [
+    "server/external-service-auth.ts",
+    "server/mcp-access-policy.ts",
+    "server/mcp-oauth.ts",
+    "server/routes/mcp-metadata.ts",
+    "server/service-token.ts"
+  ],
+  "runtime": { "autoImport": false },
+  "rules": {
+    "entry-runtime": false,
+    "silent-catch": false,
+    "spawn-watch": false,
+    "interval-guard": false,
+    "listener-guard": false,
+    "contract-wrap": true
+  }
+}

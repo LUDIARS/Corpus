@@ -1,7 +1,8 @@
 {
   "version": 1,
   "contractsDir": "contracts",
-  "importFrom": "@ludiars/log-weaver",
+  "importFrom": "#augur-contract-runtime",
+  "runtimeFile": "contracts/contract-runtime.ts",
   "contracts": [
     {
       "id": "C-1",
@@ -27,6 +28,51 @@
       "symbol": "readExternalServiceAuthConfig",
       "file": "server/external-service-auth.ts",
       "module": "contracts/external-service-config.contract.ts",
+      "mode": "observe",
+      "sample": 1
+    },
+    {
+      "id": "C-4",
+      "criterion": "C-4 buildMcpResourceMetadata(publicOrigin, issuer, scopes): 設定された MCP リソース・発行者・スコープとヘッダ方式を公開する",
+      "symbol": "buildMcpResourceMetadata",
+      "file": "server/routes/mcp-metadata.ts",
+      "module": "contracts/mcp-metadata.contract.ts",
+      "mode": "observe",
+      "sample": 1
+    },
+    {
+      "id": "C-5",
+      "criterion": "C-5 isMcpRequestPath(path): /mcp とその配下だけを MCP 認証の対象にする",
+      "symbol": "isMcpRequestPath",
+      "file": "server/mcp-oauth.ts",
+      "module": "contracts/mcp-path.contract.ts",
+      "mode": "observe",
+      "sample": 1
+    },
+    {
+      "id": "C-6",
+      "criterion": "C-6 readMcpIntrospection(payload, projectKey): 認証済みの有効な同一プロジェクトの応答だけを受理する",
+      "symbol": "readMcpIntrospection",
+      "file": "server/mcp-oauth.ts",
+      "module": "contracts/mcp-introspection.contract.ts",
+      "mode": "observe",
+      "sample": 1
+    },
+    {
+      "id": "C-7",
+      "criterion": "C-7 filterMcpTools(tools, auth, policy, noAuth): 認証モードで公開ツールをホストのフィルタ結果に絞る",
+      "symbol": "filterMcpTools",
+      "file": "server/mcp-access-policy.ts",
+      "module": "contracts/mcp-tool-list.contract.ts",
+      "mode": "observe",
+      "sample": 1
+    },
+    {
+      "id": "C-8",
+      "criterion": "C-8 authorizeMcpTool(name, args, auth, context, policy, noAuth): 認証モードでホストによる明示許可が無いツール呼び出しを拒否する",
+      "symbol": "authorizeMcpTool",
+      "file": "server/mcp-access-policy.ts",
+      "module": "contracts/mcp-tool-call.contract.ts",
       "mode": "observe",
       "sample": 1
     }

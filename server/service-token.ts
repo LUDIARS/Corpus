@@ -11,6 +11,8 @@ import {
   verifyPasetoV4Public,
   type PasetoVerifyKey,
 } from './paseto-v4-public.ts';
+import { contract } from '#augur-contract-runtime'; /* augur-inject:import:203bb1cf */
+import augurContract_cd073bb4 from '../contracts/service-principal.contract.ts'; /* augur-inject:contract-predicate:df23b3b6 */
 
 const KEY_CACHE_MS = 600_000;
 /** 未知の kid を見たときの再取得は、 この間隔より頻繁にしない (偽 kid で Cernere を叩かせない)。 */
@@ -60,6 +62,8 @@ export function decideServicePrincipal(
   if (Number.isFinite(nbf) && nbf > nowMs) return null;
   return { kind: 'service', sub: claims.sub, scope: [...(claims.scope as string[])] };
 }
+// @ts-expect-error augur-inject
+decideServicePrincipal = contract(decideServicePrincipal, { ...augurContract_cd073bb4, contractId: 'C-1', mode: 'observe', sample: 1, where: 'server/service-token.ts:48', rule: 'contract-wrap', id: 'cd073bb4' }); /* augur-inject:contract-wrap:cd073bb4 */
 
 export interface CernereServiceTokenVerifierOptions {
   cernereBaseUrl: string;

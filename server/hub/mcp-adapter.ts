@@ -30,6 +30,10 @@ export function listMcpTools(registry: HubRegistry): McpTool[] {
   }));
 }
 
+export function normalizeMcpArguments(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
 export async function callMcpTool(
   registry: HubRegistry,
   name: string,
@@ -40,14 +44,10 @@ export async function callMcpTool(
   if (separator < 1 || separator === name.length - 2) {
     throw new Error(`invalid_tool_name: ${name}`);
   }
-  const input =
-    argumentsValue && typeof argumentsValue === 'object' && !Array.isArray(argumentsValue)
-      ? argumentsValue as Record<string, unknown>
-      : {};
   return registry.invokeCapability(
     name.slice(0, separator),
     name.slice(separator + 2),
-    input,
+    normalizeMcpArguments(argumentsValue),
     identity,
   );
 }

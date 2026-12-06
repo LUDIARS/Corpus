@@ -41,6 +41,8 @@ import { makeSharedUiResolver } from './hub/shared-ui-resolver.ts';
 import { makeMeRouter } from './routes/me.ts';
 import { makeCapabilitiesRouter } from './routes/capabilities.ts';
 import { makeMcpRouter } from './routes/mcp.ts';
+import { installMcpMetadata } from './routes/mcp-metadata.ts';
+import { makeMcpTokenIntrospector } from './mcp-oauth.ts';
 import { CleanupScope, type CorpusRuntime } from './lifecycle.ts';
 import { ownHttpServer } from './http-lifetime.ts';
 import { installHostAccessPolicy, type CorpusStartOptions } from './host-access-policy.ts';
@@ -150,10 +152,12 @@ export async function startCorpus(options: CorpusStartOptions = {}): Promise<Cor
     console.log('[corpus] CORPUS_NO_AUTH=1 — Cernere 認証 bypass、 dev identity で起動');
   } else {
     if (!operationPolicy) throw new Error('A host-owned operation policy is required');
-    const composite = new CernereComposite({ cernereUrl: CERNERE_BASE_URL, projectKey: requireEnv('CERNERE_PROJECT_KEY'),
-      clientId: CERNERE_CLIENT_ID, clientSecret: requireEnv('CERNERE_PROJECT_CLIENT_SECRET') });
+    const projectKey = requireEnv('CERNERE_PROJECT_KEY');
+    const clientSecret = requireEnv('CERNERE_PROJECT_CLIENT_SECRET');
+    const composite = new CernereComposite({ cernereUrl: CERNERE_BASE_URL, projectKey,
+      clientId: CERNERE_CLIENT_ID, clientSecret });
     scope.defer(() => composite.dispose());
-    const ownSessions = new ServiceSessionStore(composite, requireEnv('CERNERE_PROJECT_KEY'));
+    const ownSessions = new ServiceSessionStore(composite, projectKey);
     serviceSessions = ownSessions;
     scope.defer(() => ownSessions.close());
     const stopAuth = startAuth({
@@ -165,6 +169,10 @@ export async function startCorpus(options: CorpusStartOptions = {}): Promise<Cor
       db,
       issuer: CERNERE_ISSUER,
       publicOrigin: AUDIENCE,
+      introspectMcpToken: makeMcpTokenIntrospector({
+        baseUrl: CERNERE_BASE_URL, resource: AUDIENCE + '/mcp', projectKey,
+        clientId: CERNERE_CLIENT_ID, clientSecret,
+      }),
       externalService: EXTERNAL_SERVICE_AUTH && {
         modules: EXTERNAL_SERVICE_AUTH.modules,
         headerNames: EXTERNAL_SERVICE_AUTH.headerNames,
@@ -216,6 +224,7 @@ export async function startCorpus(options: CorpusStartOptions = {}): Promise<Cor
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
   );
+  installMcpMetadata(app, AUDIENCE, CERNERE_ISSUER, options.mcpPolicy);
 
   // エッジ配置の設定不備ガード。 Cloudflare Access が前段に居ない状態で origin が
   // 晒されていることを、 誰かが踏んだ瞬間に検知する (DESIGN §16.6)。 認証ではない
@@ -350,14 +359,11 @@ export async function startCorpus(options: CorpusStartOptions = {}): Promise<Cor
   // /api/* は health を除き Cernere 認証必須
   installPublicReadRoutes(app, options.publicReadRoutes?.(db));
   app.use('/api/*', requireAuth);
-  // MCP は /api/* の外側に立つので、 同じ requireAuth を明示的に被せる。
-  // capability は HTTP でも MCP でも同一の Cernere identity で実行する。
-  app.use('/mcp', requireAuth);
   app.use('/mcp/*', requireAuth);
   installHostAccessPolicy(app, options.accessPolicy);
   app.route('/api/me', makeMeRouter(db));
   app.route('/api/capabilities', makeCapabilitiesRouter(registry));
-  app.route('/mcp', makeMcpRouter(registry));
+  app.route('/mcp', makeMcpRouter(registry, options.mcpPolicy));
   // discovery loop は wiring の中で動的に差し替え可 — controller を hub router
   // に渡して runtime mutation API を有効化する (spec/feature/runtime-discovery.md)。
   // boot 時 `CORPUS_DISCOVERY_LOCKED=1` (継承先 VantanHub 等が固定したい場合) で

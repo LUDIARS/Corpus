@@ -12,6 +12,9 @@
 
 import type { Context } from 'hono';
 import { isServiceTokenCandidate, type ServiceTokenVerifier } from './service-token.ts';
+import { contract } from '#augur-contract-runtime'; /* augur-inject:import:31d5cd76 */
+import augurContract_23dc162a from '../contracts/external-service-route.contract.ts'; /* augur-inject:contract-predicate:46b35706 */
+import augurContract_e79b3c70 from '../contracts/external-service-config.contract.ts'; /* augur-inject:contract-predicate:dda7fb4f */
 
 export interface ExternalServiceAuthConfig {
   modules: ReadonlySet<string>;
@@ -52,6 +55,8 @@ export function readExternalServiceAuthConfig(
     .filter((h) => h !== 'authorization');
   return { modules: new Set(modules), headerNames: [...new Set(headerNames)], audience };
 }
+// @ts-expect-error augur-inject
+readExternalServiceAuthConfig = contract(readExternalServiceAuthConfig, { ...augurContract_e79b3c70, contractId: 'C-3', mode: 'observe', sample: 1, where: 'server/external-service-auth.ts:39', rule: 'contract-wrap', id: 'e79b3c70' }); /* augur-inject:contract-wrap:e79b3c70 */
 
 const EXTERNAL_ROUTE = /^\/api\/x\/([^/]+)\/external(?:\/|$)/;
 
@@ -63,6 +68,8 @@ export function matchExternalServiceRoute(
   const moduleId = EXTERNAL_ROUTE.exec(path)?.[1];
   return moduleId && modules.has(moduleId) ? moduleId : null;
 }
+// @ts-expect-error augur-inject
+matchExternalServiceRoute = contract(matchExternalServiceRoute, { ...augurContract_23dc162a, contractId: 'C-2', mode: 'observe', sample: 1, where: 'server/external-service-auth.ts:59', rule: 'contract-wrap', id: '23dc162a' }); /* augur-inject:contract-wrap:23dc162a */
 
 /**
  * service token の候補を探す。 設定ヘッダ (設定順) → Authorization: Bearer の順で、

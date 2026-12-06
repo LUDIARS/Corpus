@@ -12,6 +12,8 @@ import { isServiceTokenCandidate, type ServicePrincipal } from './service-token.
 import type { CompositeDelegations, DelegationDecision } from '../lib/cernere/packages/composite/src/delegation.js';
 import type { CompositeUploads } from '../lib/cernere/packages/composite/src/upload.js';
 import { runServiceOperation, type ServiceOperationGate, type ServiceOperationPolicy } from './service-operation-gate.ts';
+import { isMcpRequestPath, type McpTokenIntrospector } from './mcp-oauth.ts';
+import type { McpAuthContext } from './mcp-access-policy.ts';
 
 export interface AuthIdentity {
   /** Cr's stable service subject, including its existing federation resolution. */
@@ -36,6 +38,7 @@ interface AuthOptions {
   db: CorpusDb;
   issuer: string;
   publicOrigin: string;
+  introspectMcpToken?: McpTokenIntrospector;
   externalService?: ExternalServiceAuth | null;
 }
 let optsRef: AuthOptions | null = null;
@@ -104,16 +107,48 @@ async function authenticateExternalRoute(c: Context, external: ExternalServiceAu
 }
 
 const NO_AUTH_IDENTITY: AuthIdentity = { userId: 'dev-user', externalId: 'dev-user', role: 'admin', displayName: 'Dev User (CORPUS_NO_AUTH)', projectKey: null, isAdmin: true };
+
+function sessionMcpAuth(identity: AuthIdentity): McpAuthContext {
+  return { identity, authMethod: 'service_session', scopes: [], permissions: [], clientId: '', connectorId: null, deviceId: null };
+}
+
+const MCP_TOKEN_PREFIX = 'crma_';
+const MCP_TOKEN_PATTERN = /^crma_[A-Za-z0-9_-]+$/;
+
 export const requireAuth: MiddlewareHandler = async (c, next) => {
   c.header('Cache-Control', 'private, no-store');
+  const mcpPath = isMcpRequestPath(c.req.path);
+  const authorization = c.req.header('authorization');
+  const bearer = extractBearerToken(c);
+  const mcpBearer = bearer?.startsWith(MCP_TOKEN_PREFIX) ? bearer : null;
+  // Reserve this namespace before a token can be parsed as a 43-character local session.
+  if (mcpBearer && !mcpPath) return c.json({ error: 'invalid_authorization_scheme' }, 401);
   if (process.env.CORPUS_NO_AUTH === '1') {
     c.set('auth', NO_AUTH_IDENTITY);
+    if (mcpPath) c.set('mcpAuth', sessionMcpAuth(NO_AUTH_IDENTITY));
     await next();
     return;
   }
   const owner = optsRef;
   if (!owner) return c.json({ error: 'authentication_unavailable' }, 503);
-  const authorization = c.req.header('authorization');
+  if (mcpBearer) {
+    if (!authorization || !/^Bearer [^\s]+$/i.test(authorization) || !MCP_TOKEN_PATTERN.test(mcpBearer)) {
+      return c.json({ error: 'invalid_mcp_token' }, 401);
+    }
+    const verification = await owner.introspectMcpToken?.(mcpBearer, c.req.raw.signal);
+    if (!verification || verification.status === 'unavailable' || optsRef !== owner) {
+      return c.json({ error: 'authority_unavailable' }, 503);
+    }
+    if (verification.status === 'invalid') return c.json({ error: 'invalid_mcp_token' }, 401);
+    const { userId, role, displayName, projectKey, scopes, permissions, clientId, connectorId, deviceId } = verification.claims;
+    const identity: AuthIdentity = {
+      userId, externalId: resolveExternalId(owner.db, owner.issuer, userId), role, displayName, projectKey, isAdmin: false,
+    };
+    c.set('auth', identity);
+    c.set('mcpAuth', { identity, scopes, permissions, clientId, connectorId, deviceId, authMethod: 'mcp_oauth' });
+    await next();
+    return;
+  }
   if (authorization?.toLowerCase().startsWith('cernere-upload ')) {
     const upload = authorization.slice('cernere-upload '.length), requestId = c.req.header('x-cernere-request-id') ?? '';
     if (!/^[A-Za-z0-9_-]{43}$/.test(upload) || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
@@ -134,7 +169,7 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   if (authorization && !/^Bearer [^\s]+$/i.test(authorization)) return c.json({ error: 'invalid_authorization_scheme' }, 401);
   const external = owner.externalService;
   const result = external && matchExternalServiceRoute(c.req.path, external.modules)
-    ? await authenticateExternalRoute(c, external) : await resolveUserAuth(c, extractBearerToken(c));
+    ? await authenticateExternalRoute(c, external) : await resolveUserAuth(c, bearer);
   if (!result.ok) return c.json({ error: result.error }, result.status);
   if ('principal' in result) {
     // Existing explicitly allowed machine routes retain their separate scope
@@ -145,6 +180,7 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   }
   c.set('auth', result.identity);
   c.set('serviceUserSession', result.session);
+  if (mcpPath) c.set('mcpAuth', sessionMcpAuth(result.identity));
   return runServiceOperation(c, next, operationGate(owner), result);
 };
 export const requireAdmin: MiddlewareHandler = async (c, next) => {
@@ -161,5 +197,10 @@ export function getIdentity(c: Context): AuthIdentity {
 export function getServicePrincipal(c: Context): ServicePrincipal | null { return (c.get('servicePrincipal') as ServicePrincipal | undefined) ?? null; }
 export function getUserSession(c: Context): ServiceUserSession | null { return (c.get('serviceUserSession') as ServiceUserSession | undefined) ?? null; }
 declare module 'hono' {
-  interface ContextVariableMap { auth: AuthIdentity; serviceUserSession: ServiceUserSession; servicePrincipal: ServicePrincipal }
+  interface ContextVariableMap {
+    auth: AuthIdentity;
+    serviceUserSession: ServiceUserSession;
+    servicePrincipal: ServicePrincipal;
+    mcpAuth: McpAuthContext;
+  }
 }

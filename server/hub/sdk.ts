@@ -24,6 +24,8 @@ export type { HttpConnectorOptions } from '../connectors/builtin.ts';
 // { kind: 'service', sub, scope } を返す (要求 scope の判定はプラグイン側で行う)。
 export { getIdentity, getUserSession, getServicePrincipal, requireAuth, requireAdmin } from '../auth.ts';
 export type { AuthIdentity, ServiceUserSession } from '../auth.ts';
+export type { McpAuthContext, McpAccessPolicy, McpToolAuthorizationResult } from '../mcp-access-policy.ts';
+export type { McpTool } from './mcp-adapter.ts';
 export type { ClassifiedServiceOperation, ServiceOperationPolicy } from '../service-operation-gate.ts';
 export { getAuthorizedUploadBody } from '../service-upload-gate.ts';
 export type { AuthorizedUploadBody } from '../service-upload-gate.ts';

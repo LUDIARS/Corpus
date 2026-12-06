@@ -4,6 +4,9 @@
   "private": true,
   "description": "LUDIARS Corpus — hub service aggregating LUDIARS services (Cernere SSO + plugin packs)",
   "type": "module",
+  "imports": {
+    "#augur-contract-runtime": "./contracts/contract-runtime.ts"
+  },
   "scripts": {
     "predev": "npm run build:web",
     "dev": "tsx watch --env-file-if-exists=.env.secrets --env-file-if-exists=.env server/bootstrap.ts",
