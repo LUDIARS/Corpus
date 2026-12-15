@@ -20,3 +20,6 @@ desktop/build/
 
 # ローカル依存ライブラリ (git submodule update --init でセットアップ)
 /lib/
+
+# Revisor の自動修正が根の logs/ を取り込まないように
+/logs/

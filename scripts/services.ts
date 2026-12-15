@@ -21,6 +21,9 @@ export interface ServiceSpec {
   note?: string;
 }
 
+// 遠隔テストランナーは Custos の Node 版から Odeum の odeum-runner (C++、port 7676) に替わった。
+// npm run dev で起動しないのでここには載せず、Excubitor の定義 (Odeum/excubitor.catalog.yaml) から起動する。
+// discovery の既定 port (server/hub/discovery.ts) には 7676 を残す。
 export const SERVICES: ServiceSpec[] = [
   {
     id: 'cernere',
@@ -94,15 +97,6 @@ export const SERVICES: ServiceSpec[] = [
     needsCernere: true,
     hasEnvCli: true,
     note: '施設予約 + 日程登録。 Corpus pilot',
-  },
-  {
-    id: 'custos',
-    displayName: 'Custos (test runner)',
-    repoDir: '../Custos',
-    port: 17777,
-    needsCernere: false,
-    hasEnvCli: false,
-    note: '遠隔テストランナー',
   },
 ];
 

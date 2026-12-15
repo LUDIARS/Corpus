@@ -41,7 +41,7 @@ describe('readDiscoveryConfig', () => {
     process.env.CORPUS_MODE = 'local';
     const cfg = readDiscoveryConfig();
     expect(cfg.mode).toBe('local');
-    // Bibliotheca / Aedilis / Concordia / Susurrus / Quaestor / Actio / Memoria / Custos
+    // Bibliotheca / Aedilis / Concordia / Susurrus / Quaestor / Actio / Memoria / odeum-runner
     // が含まれること。 不在 port は probe 段階で接続拒否されて skip されるので
     // 既定リストを広めに持つ。
     expect(cfg.localPorts).toContain(5180);   // Memoria
@@ -51,7 +51,7 @@ describe('readDiscoveryConfig', () => {
     expect(cfg.localPorts).toContain(17400);  // Quaestor
     expect(cfg.localPorts).toContain(17501);  // Bibliotheca
     expect(cfg.localPorts).toContain(17502);  // Aedilis
-    expect(cfg.localPorts).toContain(17777);  // Custos
+    expect(cfg.localPorts).toContain(7676);   // odeum-runner (旧 Custos)
   });
 
   it('server モードの参照先リストを読む (末尾スラッシュ除去)', () => {

@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -68,7 +69,8 @@ describe('HubRegistry capabilities', () => {
 
   /** `<dir>/<moduleId>/index.mjs` を 1 モジュールとする最小プラグインパックを作る。 */
   async function writePack(moduleId: string, setupBody: string): Promise<string> {
-    const root = await mkdtemp(join(tmpdir(), 'corpus-pack-'));
+    // Windows の短い名前 (PROGRA~1 など) のままだと、Vite が ~ を %7E にして読めない。
+    const root = await mkdtemp(join(realpathSync.native(tmpdir()), 'corpus-pack-'));
     packs.push(root);
     await mkdir(join(root, moduleId), { recursive: true });
     await writeFile(

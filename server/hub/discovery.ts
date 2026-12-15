@@ -42,7 +42,7 @@ export interface DiscoveryConfig {
  *   - 17400 Quaestor backend (loopback only)
  *   - 17501 Bibliotheca (loopback only)
  *   - 17502 Aedilis (loopback only、 PORT-MAP 未掲載だが Aedilis spec 既定)
- *   - 17777 Custos
+ *   - 7676  odeum-runner (Odeum。旧 Custos)
  *   - 5180  Memoria dev (legacy 既定)
  *
  * 不在 port は probe で接続拒否されて静かに skip されるので増やしても安全。
@@ -50,7 +50,7 @@ export interface DiscoveryConfig {
  * `CORPUS_LOCAL_PROBE_PORTS` で完全上書き可。
  */
 const DEFAULT_LOCAL_PROBE_PORTS =
-  '5180,8888,17330,17332,17370,17400,17501,17502,17777';
+  '5180,8888,17330,17332,17370,17400,17501,17502,7676';
 
 /** env から discovery 設定を読む。 */
 export function readDiscoveryConfig(): DiscoveryConfig {
